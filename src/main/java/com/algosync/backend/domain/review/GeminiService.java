@@ -3,13 +3,23 @@ package com.algosync.backend.domain.review;
 import com.algosync.backend.domain.review.dto.ReviewResponseDto;
 import com.algosync.backend.domain.submission.dto.SubmissionDto;
 import com.algosync.backend.global.exception.ExternalApiException;
+import dev.langchain4j.exception.HttpException;
+import dev.langchain4j.exception.InternalServerException;
+import dev.langchain4j.exception.RateLimitException;
+import dev.langchain4j.exception.TimeoutException;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.googleai.GoogleAiGeminiChatModel;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
+
+import java.net.ConnectException;
+import java.net.SocketTimeoutException;
+import java.net.http.HttpTimeoutException;
+import java.util.regex.Pattern;
 
 /**
  * Gemini에 코드 리뷰를 요청하고 응답을 리뷰 결과로 변환합니다.
@@ -18,6 +28,8 @@ import tools.jackson.databind.ObjectMapper;
 @Service
 @RequiredArgsConstructor
 public class GeminiService {
+    private static final Pattern REVIEW_SCORE = Pattern.compile("100|[0-9]{1,2}");
+
     private final ObjectMapper objectMapper;
     private final ReviewPromptFactory reviewPromptFactory;
 
@@ -29,37 +41,60 @@ public class GeminiService {
 
     // 제출 내용으로 프롬프트를 만들고 Gemini의 응답 JSON을 리뷰 객체로 변환합니다.
     public ReviewResponseDto requestReview(SubmissionDto dto, String prevCode) {
+        String prompt = reviewPromptFactory.createPrompt(dto, prevCode);
+        String response;
         try {
-            String response = buildModel().chat(reviewPromptFactory.createPrompt(dto, prevCode));
-            return objectMapper.readValue(response, ReviewResponseDto.class);
-        } catch (ExternalApiException e) {
-            throw e;
-        } catch (Exception e) {
-            log.error("Gemini review request failed", e);
+            response = buildModel().chat(prompt);
+        } catch (RuntimeException e) {
             if (isServiceUnavailable(e)) {
                 throw ExternalApiException.geminiServiceUnavailable(e);
             }
+            log.error("Gemini review request failed", e);
             throw ExternalApiException.geminiReviewFailed(e);
         }
+
+        if (isBlank(response)) {
+            throw ExternalApiException.geminiEmptyResponse();
+        }
+
+        ReviewResponseDto review;
+        try {
+            review = objectMapper.readValue(response, ReviewResponseDto.class);
+        } catch (JacksonException e) {
+            throw ExternalApiException.geminiInvalidResponse(e);
+        }
+        if (review == null || isBlank(review.getTimeComplexity()) || isBlank(review.getSpaceComplexity())
+                || isBlank(review.getFeedback()) || review.getScore() == null
+                || !REVIEW_SCORE.matcher(review.getScore()).matches()) {
+            throw ExternalApiException.geminiInvalidResponse(null);
+        }
+        return review;
     }
 
     private ChatModel buildModel() {
+        log.info("제미나이 api 사용");
         return GoogleAiGeminiChatModel.builder()
                 .apiKey(apiKey)
                 .modelName(modelName)
                 .build();
     }
 
-    // 원인 예외까지 확인해 메시지에 HTTP 503이 들어 있는지 검사합니다.
     private boolean isServiceUnavailable(Throwable throwable) {
-        Throwable current = throwable;
-        while (current != null) {
-            String message = current.getMessage();
-            if (message != null && message.contains("503")) {
+        for (Throwable current = throwable; current != null; current = current.getCause()) {
+            if (current instanceof HttpException httpException) {
+                int status = httpException.statusCode();
+                return status == 429 || (status >= 500 && status < 600);
+            }
+            if (current instanceof RateLimitException || current instanceof InternalServerException
+                    || current instanceof TimeoutException || current instanceof HttpTimeoutException
+                    || current instanceof SocketTimeoutException || current instanceof ConnectException) {
                 return true;
             }
-            current = current.getCause();
         }
         return false;
+    }
+
+    private boolean isBlank(String value) {
+        return value == null || value.isBlank();
     }
 }

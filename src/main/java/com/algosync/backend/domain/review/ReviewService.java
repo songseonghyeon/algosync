@@ -30,20 +30,19 @@ public class ReviewService {
     }
 
     public ReviewResponseDto requestReview(Long submissionId, SubmissionDto dto, String prevCode) {
+        ReviewResponseDto review;
         try {
-            ReviewResponseDto review = geminiService.requestReview(dto, prevCode);
-            reviewJpaRepository.save(changeEntity(submissionId, review));
-            return review;
+            review = geminiService.requestReview(dto, prevCode);
         } catch (ExternalApiException e) {
-            // Gemini가 일시적으로 응답할 수 없는 경우에만 NVIDIA로 재시도합니다.
-            if (!"GEMINI_SERVICE_UNAVAILABLE".equals(e.getCode())) {
-                throw e;
+            switch (e.getCode()) {
+                case "GEMINI_SERVICE_UNAVAILABLE", "GEMINI_EMPTY_RESPONSE", "GEMINI_INVALID_RESPONSE" -> {
+                    log.warn("Gemini review failed ({}). Falling back to NVIDIA.", e.getCode());
+                    review = nvidiaService.requestReview(dto, prevCode);
+                }
+                default -> throw e;
             }
-
-            log.warn("Gemini unavailable. Falling back to NVIDIA.");
-            ReviewResponseDto review = nvidiaService.requestReview(dto, prevCode);
-            reviewJpaRepository.save(changeEntity(submissionId, review));
-            return review;
         }
+        reviewJpaRepository.save(changeEntity(submissionId, review));
+        return review;
     }
 }

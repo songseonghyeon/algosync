@@ -49,6 +49,15 @@ public class ExternalApiException extends RuntimeException {
                 cause
         );
     }
+
+    public static ExternalApiException geminiInvalidResponse(Throwable cause) {
+        return new ExternalApiException(
+                HttpStatus.BAD_GATEWAY,
+                "GEMINI_INVALID_RESPONSE",
+                "AI 리뷰 응답 형식이 올바르지 않습니다.",
+                cause
+        );
+    }
     public static ExternalApiException nvidiaReviewFailed(Throwable cause) {
         return new ExternalApiException(
                 HttpStatus.BAD_GATEWAY,

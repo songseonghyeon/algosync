@@ -9,7 +9,6 @@ import org.springframework.stereotype.Service;
 @Service
 @RequiredArgsConstructor
 public class ProblemService {
-    private final ProblemRepository problemRepository;
     private final ProblemJpaRepository problemJpaRepository;
 
     public String selectTitle(Long problemId) {

@@ -26,10 +26,10 @@ public class ReviewEntity {
     @Column(name = "submission_id", nullable = false)
     private Long submissionId;
 
-    @Column(name = "time_complexity", length = 50)
+    @Column(name = "time_complexity", length = 1000)
     private String timeComplexity;
 
-    @Column(name = "space_complexity", length = 50)
+    @Column(name = "space_complexity", length = 1000)
     private String spaceComplexity;
 
     @Column(name = "feedback", nullable = false, columnDefinition = "text")

@@ -42,33 +42,39 @@ public class GeminiService {
     // 제출 내용으로 프롬프트를 만들고 Gemini의 응답 JSON을 리뷰 객체로 변환합니다.
     public ReviewResponseDto requestReview(SubmissionDto dto, String prevCode) {
         String prompt = reviewPromptFactory.createPrompt(dto, prevCode);
-        String response;
         try {
-            response = buildModel().chat(prompt);
+            return parseReview(buildModel().chat(prompt));
         } catch (RuntimeException e) {
-            if (isServiceUnavailable(e)) {
-                throw ExternalApiException.geminiServiceUnavailable(e);
-            }
-            log.error("Gemini review request failed", e);
-            throw ExternalApiException.geminiReviewFailed(e);
+            throw classifyReviewFailure(e);
         }
+    }
 
+    private ReviewResponseDto parseReview(String response) {
         if (isBlank(response)) {
             throw ExternalApiException.geminiEmptyResponse();
         }
 
-        ReviewResponseDto review;
-        try {
-            review = objectMapper.readValue(response, ReviewResponseDto.class);
-        } catch (JacksonException e) {
-            throw ExternalApiException.geminiInvalidResponse(e);
-        }
+        ReviewResponseDto review = objectMapper.readValue(response, ReviewResponseDto.class);
         if (review == null || isBlank(review.getTimeComplexity()) || isBlank(review.getSpaceComplexity())
                 || isBlank(review.getFeedback()) || review.getScore() == null
                 || !REVIEW_SCORE.matcher(review.getScore()).matches()) {
             throw ExternalApiException.geminiInvalidResponse(null);
         }
         return review;
+    }
+
+    private ExternalApiException classifyReviewFailure(RuntimeException failure) {
+        if (failure instanceof ExternalApiException externalFailure) {
+            return externalFailure;
+        }
+        if (failure instanceof JacksonException) {
+            return ExternalApiException.geminiInvalidResponse(failure);
+        }
+        if (isServiceUnavailable(failure)) {
+            return ExternalApiException.geminiServiceUnavailable(failure);
+        }
+        log.error("Gemini review request failed", failure);
+        return ExternalApiException.geminiReviewFailed(failure);
     }
 
     private ChatModel buildModel() {

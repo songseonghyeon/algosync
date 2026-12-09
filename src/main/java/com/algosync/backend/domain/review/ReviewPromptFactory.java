@@ -3,9 +3,13 @@ package com.algosync.backend.domain.review;
 import com.algosync.backend.domain.submission.dto.SubmissionDto;
 import org.springframework.stereotype.Component;
 
+/**
+ * 이전 제출의 유무에 따라 단일 코드 리뷰 또는 비교 리뷰 프롬프트를 구성합니다.
+ */
 @Component
 public class ReviewPromptFactory {
 
+    // 이전 코드가 비어 있으면 현재 제출만 평가하는 프롬프트를 선택합니다.
     public String createPrompt(SubmissionDto dto, String prevCode) {
         if (prevCode == null || prevCode.isBlank()) {
             return createBasicReviewPrompt(dto);
@@ -13,11 +17,13 @@ public class ReviewPromptFactory {
         return createCompareReviewPrompt(dto, prevCode);
     }
 
+    // 현재 제출 코드만 평가하는 프롬프트를 만듭니다.
     private String createBasicReviewPrompt(SubmissionDto dto) {
         return """
             너는 알고리즘 코드 리뷰어다.
             반드시 JSON 객체 하나만 반환하라.
             설명 문장, 마크다운, 코드블록, 추가 텍스트는 포함하지 마라.
+            말투는 딱딱한 ~한다. 이런 말투가 아닌 부드러운 말투와 용어를 사용한다.
 
             평가 원칙:
             - score는 현재 제출 코드만 보고 절대평가한다.
@@ -85,11 +91,13 @@ public class ReviewPromptFactory {
             """.formatted(dto.getProblemTitle(), dto.getCode());
     }
 
+    // 이전 코드와 현재 코드의 차이를 분석하는 프롬프트를 만듭니다.
     private String createCompareReviewPrompt(SubmissionDto dto, String prevCode) {
         return """
             너는 알고리즘 코드 리뷰어다.
             반드시 JSON 객체 하나만 반환하라.
             설명 문장, 마크다운, 코드블록, 추가 텍스트는 포함하지 마라.
+            말투는 딱딱한 ~한다. 이런 말투가 아닌 부드러운 말투와 용어를 사용한다.
 
             평가 원칙:
             - score는 현재 제출 코드만 보고 절대평가한다.

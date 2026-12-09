@@ -22,6 +22,12 @@ AlgoSync(알봇) 백엔드는 프로그래머스 풀이를 Chrome 확장 프로�
 
 첫 번째 명령은 테스트를 실행하고 두 번째 명령은 로컬에서 서버를 시작합니다. `AlgosyncApplicationTests`는 Spring 컨텍스트를 로딩하므로 실패 시 로컬 데이터베이스와 설정값을 확인합니다. 환경 문제로 검증이 막히면 실행한 명령과 실패 원인을 작업 결과에 남깁니다.
 
+### GitHub Actions CI
+
+- [Backend CI](.github/workflows/ci.yml)는 브랜치 푸시와 PR 생성·업데이트 시 Ubuntu에서 Java 21로 `bash ./gradlew check --continue`를 실행합니다. Gradle의 `check`에는 테스트와 Checkstyle 검사가 포함됩니다. Windows에서 같은 검사를 실행하려면 로컬 설정을 준비한 뒤 `.\gradlew.bat check --continue`를 사용합니다.
+- CI는 `ci` 프로필, 임시 PostgreSQL 16 서비스, Gemini·NVIDIA 테스트용 환경 변수를 사용합니다.
+- Checkstyle 규칙은 [checkstyle.xml](config/checkstyle/checkstyle.xml)에서 관리합니다. 실행 결과는 GitHub의 **Actions** 또는 PR의 **Checks** 탭에서 확인합니다. 테스트와 Checkstyle 리포트는 해당 실행의 `verification-reports` 아티팩트에서 다운로드할 수 있습니다.
+
 ## 변경 원칙
 
 - 수정할 도메인의 기존 서비스, DTO, Repository 패턴을 따르고 사용자가 작업 중인 변경을 보존합니다.

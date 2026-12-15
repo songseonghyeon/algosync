@@ -82,6 +82,7 @@ public class GeminiService {
         return GoogleAiGeminiChatModel.builder()
                 .apiKey(apiKey)
                 .modelName(modelName)
+                .maxRetries(0)
                 .build();
     }
 

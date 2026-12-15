@@ -79,7 +79,7 @@ public class ReviewPromptFactory {
             {
               "timeComplexity": "현재 코드의 Big-O 표기와 이유",
               "spaceComplexity": "현재 코드의 Big-O 표기와 이유",
-              "feedback": "현재 코드의 점수 근거와 개선 방향을 설명하는 한국어 리뷰",
+              "feedback": "현재 코드의 점수 근거와 개선 방향을 설명하는 리뷰와 채점 기준 별 점수를 한국어로 보여줘",
               "score": "78"
             }
 
@@ -157,8 +157,8 @@ public class ReviewPromptFactory {
             {
               "timeComplexity": "현재 코드의 Big-O 표기와 이유",
               "spaceComplexity": "현재 코드의 Big-O 표기와 이유",
-              "feedback": "현재 코드의 점수 근거와 이전 제출 대비 비교를 설명하는 한국어 리뷰",
-              "score": "78"
+              "feedback": "현재 코드의 점수 근거와 이전 제출 대비 비교를 설명하는 리뷰와 채점 기준 별 점수를 한국어로 보여줘",
+              "score": "100"
             }
 
             [프로그래머스 문제 이름]

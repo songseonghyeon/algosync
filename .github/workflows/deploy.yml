@@ -48,9 +48,10 @@ jobs:
           key: ${{ secrets.AWS_EC2_KEY }}
           port: ${{ secrets.AWS_EC2_PORT }}
           script: |
+            set -e
             cd /home/ubuntu/AlgoSync
-            
-            docker compose pull
-            docker compose down
-            docker compose up -d
+
+            docker compose pull backend
+            docker compose up -d --no-deps backend
+            docker compose exec -T nginx nginx -s reload
             docker image prune -f

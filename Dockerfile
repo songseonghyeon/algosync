@@ -9,7 +9,7 @@ WORKDIR /app
 # 배포 이미지에서 운영 프로필을 활성화해 /app/.config의 설정을 읽습니다.
 ENV SPRING_PROFILES_ACTIVE=prod
 
-# 한국 시간대 설정
+# 한국 시간대 설정 docker-compose에도 있지만 적용이 되지 않아 반영 추가
 ENV TZ=Asia/Seoul
 
 # 4. Gradle 빌드로 생성된 진짜 jar 파일 실물을 컨테이너 내부로 복사합니다.

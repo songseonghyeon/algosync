@@ -1,0 +1,56 @@
+name: Backend CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: algosync_test
+          POSTGRES_USER: algosync
+          POSTGRES_PASSWORD: ci-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U algosync -d algosync_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - name: Run tests and Checkstyle
+        run: bash ./gradlew check --continue
+        env:
+          SPRING_PROFILES_ACTIVE: ci
+          SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/algosync_test
+          SPRING_DATASOURCE_USERNAME: algosync
+          SPRING_DATASOURCE_PASSWORD: ci-only
+          SPRING_JPA_HIBERNATE_DDL_AUTO: none
+          GEMINI_API_KEY: ci-placeholder
+          GEMINI_API_MODEL: ci-placeholder
+          NVIDIA_API_KEY: ci-placeholder
+          NVIDIA_API_MODEL: ci-placeholder
+          NVIDIA_API_URL: http://localhost:1
+
+      - name: Upload verification reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: verification-reports
+          path: build/reports/

@@ -43,7 +43,10 @@ public class GeminiService {
     public ReviewResponseDto requestReview(SubmissionDto dto, String prevCode) {
         String prompt = reviewPromptFactory.createPrompt(dto, prevCode);
         try {
-            return parseReview(buildModel().chat(prompt));
+            log.info("제미나이 api 사용");
+            ReviewResponseDto review = parseReview(buildModel().chat(prompt));
+            log.info("제미나이 api 리뷰 완료");
+            return review;
         } catch (RuntimeException e) {
             throw classifyReviewFailure(e);
         }
@@ -78,7 +81,6 @@ public class GeminiService {
     }
 
     private ChatModel buildModel() {
-        log.info("제미나이 api 사용");
         return GoogleAiGeminiChatModel.builder()
                 .apiKey(apiKey)
                 .modelName(modelName)

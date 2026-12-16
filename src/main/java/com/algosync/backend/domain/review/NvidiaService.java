@@ -43,6 +43,7 @@ public class NvidiaService {
     public ReviewResponseDto requestReview(SubmissionDto dto, String prevCode) {
         try {
             String response = buildModel().chat(reviewPromptFactory.createPrompt(dto, prevCode));
+            log.info("엔비디아 api 리뷰 완료");
             return objectMapper.readValue(response, ReviewResponseDto.class);
         } catch (Exception e) {
             log.error("NVIDIA review request failed", e);

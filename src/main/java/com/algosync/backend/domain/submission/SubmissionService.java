@@ -3,27 +3,21 @@ package com.algosync.backend.domain.submission;
 import com.algosync.backend.common.exception.ReviewJobNotFoundException;
 import com.algosync.backend.common.exception.SubmissionProcessingException;
 import com.algosync.backend.domain.problem.ProblemJpaRepository;
-import com.algosync.backend.domain.problem.ProblemRepository;
-import com.algosync.backend.domain.problem.entity.ProblemEntity;
 import com.algosync.backend.domain.review.ReviewAsyncService;
 import com.algosync.backend.domain.review.ReviewService;
 import com.algosync.backend.domain.review.dto.ReviewJobResponseDto;
 import com.algosync.backend.domain.review.dto.ReviewResponseDto;
 import com.algosync.backend.domain.submission.dto.SubmissionDto;
 import com.algosync.backend.domain.submission.entity.SubmissionEntity;
-import com.algosync.backend.domain.users.dto.UserDto;
 import com.algosync.backend.domain.users.UserService;
-import com.algosync.backend.domain.users.entity.UserEntity;
 
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 /**
  * 제출에 필요한 데이터를 준비하고 저장한 뒤 AI 리뷰를 요청합니다.
  */
 @Service
-@Slf4j
 @RequiredArgsConstructor
 public class SubmissionService {
     private final SubmissionJpaRepository  subJpaRepo;
@@ -79,10 +73,7 @@ public class SubmissionService {
     // 미등록 사용자와 문제를 저장하고 비교에 사용할 이전 코드를 찾습니다.
     private String prepareSubmission(SubmissionDto dto) {
         if (dto.getUserId() != null) {
-            UserEntity userEntity = userService.selectOneUser(dto.getUserId());
-            if(userEntity == null) {
-                userService.insertUserId(dto.getUserId());
-            }
+            userService.insertIfAbsent(dto.getUserId());
         }
 
         // 새 제출을 저장하기 전에 조회해야 이전 제출 코드를 가져올 수 있습니다.
@@ -94,16 +85,8 @@ public class SubmissionService {
                     .orElse(null);
         }
 
-        ProblemEntity problemEntity = new ProblemEntity();
-        problemEntity.setProblemId(dto.getProblemId());
-        problemEntity.setTitle(dto.getProblemTitle());
-        problemEntity.setLevel(dto.getLevel());
-        problemEntity.setCategory(dto.getCategory());
-
-        if (!problemJpaRepo.existsById(dto.getProblemId())) {
-            log.info("DB에서 문제를 찾을 수 없습니다. Insert problem metadata. problemId={}", dto.getProblemId());
-            problemJpaRepo.save(problemEntity);
-        }
+        problemJpaRepo.insertIfAbsent(dto.getProblemId(), dto.getProblemTitle(),
+                dto.getLevel(), dto.getCategory());
 
         return prevCode;
     }

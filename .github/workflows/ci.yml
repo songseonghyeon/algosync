@@ -47,6 +47,9 @@ jobs:
           NVIDIA_API_KEY: ci-placeholder
           NVIDIA_API_MODEL: ci-placeholder
           NVIDIA_API_URL: http://localhost:1
+          GROQ_API_KEY: ci-placeholder
+          GROQ_API_MODEL: ci-placeholder
+          GROQ_API_URL: http://localhost:1
 
       - name: Upload verification reports
         if: ${{ !cancelled() }}

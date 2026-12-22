@@ -58,6 +58,16 @@ public class ExternalApiException extends RuntimeException {
                 cause
         );
     }
+
+    public static ExternalApiException groqReviewFailed(Throwable cause) {
+        return new ExternalApiException(
+                HttpStatus.BAD_GATEWAY,
+                "GROQ_REVIEW_FAILED",
+                "Groq AI 리뷰 생성에 실패했습니다.",
+                cause
+        );
+    }
+
     public static ExternalApiException nvidiaReviewFailed(Throwable cause) {
         return new ExternalApiException(
                 HttpStatus.BAD_GATEWAY,

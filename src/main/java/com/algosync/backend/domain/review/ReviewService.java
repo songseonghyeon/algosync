@@ -17,6 +17,7 @@ import org.springframework.stereotype.Service;
 public class ReviewService {
     private final GeminiService geminiService;
     private final NvidiaService nvidiaService;
+    private final GroqService groqService;
     private final ReviewJpaRepository reviewJpaRepository;
 
     ReviewEntity changeEntity(Long submissionId, ReviewResponseDto reviewResponseDto) {
@@ -37,12 +38,24 @@ public class ReviewService {
             switch (e.getCode()) {
                 case "GEMINI_SERVICE_UNAVAILABLE", "GEMINI_EMPTY_RESPONSE", "GEMINI_INVALID_RESPONSE" -> {
                     log.warn("Gemini review failed ({}). Falling back to NVIDIA.", e.getCode());
-                    review = nvidiaService.requestReview(dto, prevCode);
+                    review = requestFallback(dto, prevCode);
                 }
                 default -> throw e;
             }
         }
         reviewJpaRepository.save(changeEntity(submissionId, review));
         return review;
+    }
+
+    private ReviewResponseDto requestFallback(SubmissionDto dto, String prevCode) {
+        try {
+            return nvidiaService.requestReview(dto, prevCode);
+        } catch (ExternalApiException failure) {
+            if (!groqService.isConfigured()) {
+                throw failure;
+            }
+            log.warn("NVIDIA review failed ({}). Falling back to Groq.", failure.getCode());
+            return groqService.requestReview(dto, prevCode);
+        }
     }
 }

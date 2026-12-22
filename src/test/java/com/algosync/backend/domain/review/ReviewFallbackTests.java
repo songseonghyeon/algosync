@@ -37,10 +37,11 @@ class ReviewFallbackTests {
     private final SubmissionDto submission = mock(SubmissionDto.class);
     private final GoogleAiGeminiChatModel geminiModel = mock(GoogleAiGeminiChatModel.class);
     private final NvidiaService nvidiaService = mock(NvidiaService.class);
+    private final GroqService groqService = mock(GroqService.class);
     private final ReviewJpaRepository repository = mock(ReviewJpaRepository.class);
     private final ReviewPromptFactory promptFactory = mock(ReviewPromptFactory.class);
     private final ReviewService reviewService = new ReviewService(
-            new GeminiService(new ObjectMapper(), promptFactory), nvidiaService, repository);
+            new GeminiService(new ObjectMapper(), promptFactory), nvidiaService, groqService, repository);
 
     @ParameterizedTest
     @MethodSource("fallbackErrors")
@@ -71,7 +72,7 @@ class ReviewFallbackTests {
         when(geminiModel.chat(PROMPT)).thenThrow(new HttpException(status, "Request failed"));
         ExternalApiException error = assertThrows(ExternalApiException.class, this::requestReview);
         assertEquals("GEMINI_REVIEW_FAILED", error.getCode());
-        verifyNoInteractions(nvidiaService, repository);
+        verifyNoInteractions(nvidiaService, groqService, repository);
     }
 
     @Test
@@ -79,7 +80,7 @@ class ReviewFallbackTests {
         when(geminiModel.chat(PROMPT)).thenReturn(VALID_REVIEW);
         assertEquals("80", requestReview().getScore());
         verify(repository).save(any(ReviewEntity.class));
-        verifyNoInteractions(nvidiaService);
+        verifyNoInteractions(nvidiaService, groqService);
     }
 
     @Test
@@ -88,7 +89,39 @@ class ReviewFallbackTests {
         RuntimeException failure = new IllegalStateException("Database unavailable");
         when(repository.save(any(ReviewEntity.class))).thenThrow(failure);
         assertSame(failure, assertThrows(RuntimeException.class, this::requestReview));
-        verifyNoInteractions(nvidiaService);
+        verifyNoInteractions(nvidiaService, groqService);
+    }
+
+    @Test
+    void savesGroqReviewAfterBothProvidersFail() {
+        failFirstTwoProviders();
+        when(groqService.isConfigured()).thenReturn(true);
+        var fallback = new ReviewResponseDto("O(n)", "O(1)", "피드백", "80");
+        when(groqService.requestReview(submission, null)).thenReturn(fallback);
+        assertSame(fallback, requestReview());
+        verify(repository).save(any(ReviewEntity.class));
+    }
+
+    @Test
+    void skipsGroqWhenUnconfigured() {
+        failFirstTwoProviders();
+        assertEquals("NVIDIA_REVIEW_FAILED", assertThrows(ExternalApiException.class, this::requestReview).getCode());
+        verify(groqService, org.mockito.Mockito.never()).requestReview(submission, null);
+        verifyNoInteractions(repository);
+    }
+
+    @Test
+    void propagatesFinalFailureWithoutSaving() {
+        failFirstTwoProviders();
+        when(groqService.isConfigured()).thenReturn(true);
+        when(groqService.requestReview(submission, null)).thenThrow(ExternalApiException.groqReviewFailed(null));
+        assertEquals("GROQ_REVIEW_FAILED", assertThrows(ExternalApiException.class, this::requestReview).getCode());
+        verifyNoInteractions(repository);
+    }
+
+    private void failFirstTwoProviders() {
+        when(geminiModel.chat(PROMPT)).thenReturn("{}");
+        when(nvidiaService.requestReview(submission, null)).thenThrow(ExternalApiException.nvidiaReviewFailed(null));
     }
 
     private void assertNvidiaReviewIsSaved() {
@@ -96,6 +129,7 @@ class ReviewFallbackTests {
         when(nvidiaService.requestReview(submission, null)).thenReturn(fallback);
         assertSame(fallback, requestReview());
         verify(nvidiaService).requestReview(submission, null);
+        verifyNoInteractions(groqService);
         verify(repository).save(any(ReviewEntity.class));
     }
 

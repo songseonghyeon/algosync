@@ -44,7 +44,11 @@ public class NvidiaService {
         try {
             String response = buildModel().chat(reviewPromptFactory.createPrompt(dto, prevCode));
             log.info("엔비디아 api 리뷰 완료");
-            return objectMapper.readValue(response, ReviewResponseDto.class);
+            ReviewResponseDto review = objectMapper.readValue(response, ReviewResponseDto.class);
+            if (!ReviewResponseDto.isValid(review)) {
+                throw new IllegalArgumentException("Invalid NVIDIA review response");
+            }
+            return review;
         } catch (Exception e) {
             log.error("NVIDIA review request failed", e);
             throw ExternalApiException.nvidiaReviewFailed(e);
@@ -55,9 +59,9 @@ public class NvidiaService {
     private OpenAiChatModel buildModel() {
         log.info("엔비디아 api 사용");
         var builder = OpenAiChatModel.builder()
-                .apiKey(normalize(apiKey))
-                .baseUrl(normalize(baseUrl))
-                .modelName(normalize(modelName))
+                .apiKey(apiKey)
+                .baseUrl(baseUrl)
+                .modelName(modelName)
                 .temperature(temperature)
                 .maxTokens(maxTokens)
                 .maxRetries(0);
@@ -68,18 +72,5 @@ public class NvidiaService {
         }
 
         return builder.build();
-    }
-
-    // 설정값에 포함된 바깥쪽 큰따옴표와 공백을 제거합니다.
-    private String normalize(String value) {
-        if (value == null) {
-            return "";
-        }
-
-        String trimmed = value.trim();
-        if (trimmed.length() >= 2 && trimmed.startsWith("\"") && trimmed.endsWith("\"")) {
-            return trimmed.substring(1, trimmed.length() - 1).trim();
-        }
-        return trimmed;
     }
 }

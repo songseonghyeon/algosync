@@ -19,7 +19,6 @@ import tools.jackson.databind.ObjectMapper;
 import java.net.ConnectException;
 import java.net.SocketTimeoutException;
 import java.net.http.HttpTimeoutException;
-import java.util.regex.Pattern;
 
 /**
  * Gemini에 코드 리뷰를 요청하고 응답을 리뷰 결과로 변환합니다.
@@ -28,8 +27,6 @@ import java.util.regex.Pattern;
 @Service
 @RequiredArgsConstructor
 public class GeminiService {
-    private static final Pattern REVIEW_SCORE = Pattern.compile("100|[0-9]{1,2}");
-
     private final ObjectMapper objectMapper;
     private final ReviewPromptFactory reviewPromptFactory;
 
@@ -58,9 +55,7 @@ public class GeminiService {
         }
 
         ReviewResponseDto review = objectMapper.readValue(response, ReviewResponseDto.class);
-        if (review == null || isBlank(review.getTimeComplexity()) || isBlank(review.getSpaceComplexity())
-                || isBlank(review.getFeedback()) || review.getScore() == null
-                || !REVIEW_SCORE.matcher(review.getScore()).matches()) {
+        if (!ReviewResponseDto.isValid(review)) {
             throw ExternalApiException.geminiInvalidResponse(null);
         }
         return review;
